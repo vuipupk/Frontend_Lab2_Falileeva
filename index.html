@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Игра Мемори</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="info-panel">
+        <h1>Игра Мемори</h1>
+        <p>Ходы: <span id="moves-count">0</span> / 15</p>
+        <p id="game-status">Игра началась!</p>
+    </div>
+
+    <div id="board"></div>
+
+    <button id="restart-btn">Начать заново</button>
+
+    <div id="message-modal" class="modal hidden">
+        <div class="modal-content">
+            <h2 id="modal-title">Заголовок</h2>
+            <p id="modal-text">Текст сообщения</p>
+            <button id="modal-restart-btn">Играть снова</button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
