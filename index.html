@@ -4,22 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Игра Мемори</title>
-  <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
   <div id="info-panel">
     <h1>Игра Мемори</h1>
     <p>Ходы: <span id="moves-count">0</span> / 15</p>
     <p>Время: <span id="timer">00:00</span></p>
-    <p id="game-status">Игра началась!</p>
   </div>
 
+  
   <div id="game-container">
     <div id="board"></div>
     <div id="sidebar">
       <div class="panel">
-        <h3>Ввод</h3>
-        <input type="text" id="chat-input" placeholder="Напиши что-нибудь..." />
+        <h3>Журнал событий</h3>
+        <input type="text" id="chat-input" placeholder="Введите текст и нажмите Enter" />
         <ul id="chat-list"></ul>
       </div>
       <div class="panel">
@@ -30,7 +29,6 @@
   </div>
 
   <button id="restart-btn">Начать заново</button>
-
 
   <div id="message-modal" class="modal hidden">
     <div class="modal-content">
@@ -43,6 +41,7 @@
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
+
 
 
 
