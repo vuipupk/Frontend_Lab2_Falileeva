@@ -19,6 +19,3 @@ describe('Правила игры', () => {
     expect(checkLose(15, new Array(16).fill(0))).toBe(false);
   });
 });
-
-
-

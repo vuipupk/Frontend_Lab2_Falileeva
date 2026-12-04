@@ -1,5 +1,5 @@
 import confetti from 'canvas-confetti';
-import { EMOJIS, MAX_MOVES, shuffle, isMatch, checkWin, checkLose } from './logic.js';
+import { EMOJIS, shuffle, isMatch, checkWin, checkLose } from './logic.js';
 import './style.css';
 
 const elements = {
@@ -65,8 +65,7 @@ function loadGame() {
       };
       return true;
     }
-
-  } catch (e) {
+  } catch {
     localStorage.removeItem('memoryGameState');
   }
   return false;
@@ -93,13 +92,12 @@ function initGame() {
   if (!animationId) gameLoop(performance.now());
 }
 
-
 function gameLoop(timestamp) {
   if (state.status === 'playing' && !state.locked) {
     const deltaTime = timestamp - lastFrameTime;
     if (deltaTime > 0 && deltaTime < 1000) {
       state.elapsedTime += deltaTime;
-      
+
       const seconds = Math.floor(state.elapsedTime / 1000);
       const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
       const secs = String(seconds % 60).padStart(2, '0');
@@ -113,11 +111,12 @@ function gameLoop(timestamp) {
 function render() {
   elements.movesCount.textContent = state.moves;
   elements.board.innerHTML = '';
-  
+
   state.cards.forEach((emoji, index) => {
     const card = document.createElement('div');
     card.className = 'card';
-    if (state.flipped.includes(index) || state.matched.includes(index)) card.classList.add('flipped');
+    if (state.flipped.includes(index) || state.matched.includes(index))
+      card.classList.add('flipped');
     if (state.matched.includes(index)) card.classList.add('matched');
     card.dataset.index = index;
 
@@ -144,7 +143,7 @@ function render() {
   });
 
   elements.matchList.innerHTML = '';
-  state.matchHistory.forEach(pair => {
+  state.matchHistory.forEach((pair) => {
     const li = document.createElement('li');
     li.textContent = pair;
     li.style.cursor = 'default';
@@ -156,21 +155,21 @@ function handleCardClick(event) {
   if (state.locked || state.status !== 'playing') return;
   const card = event.target.closest('.card');
   if (!card) return;
-  
+
   const index = parseInt(card.dataset.index, 10);
   if (state.flipped.includes(index) || state.matched.includes(index)) return;
 
   state.flipped.push(index);
-  
-    if (state.flipped.length === 2) {
+
+  if (state.flipped.length === 2) {
     state.moves++;
     const [first, second] = state.flipped;
-    
+
     if (isMatch(state.cards[first], state.cards[second])) {
       state.matched.push(first, second);
       state.flipped = [];
       state.matchHistory.push(`${state.cards[first]} ${state.cards[second]}`);
-      
+
       if (checkWin(state.matched)) {
         state.status = 'won';
         confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
@@ -223,7 +222,6 @@ function showModal(title, text) {
   elements.modal.classList.remove('hidden');
 }
 
-
 elements.board.addEventListener('click', handleCardClick);
 elements.chatInput.addEventListener('keydown', handleChatInput);
 elements.chatList.addEventListener('click', handleChatRemove);
@@ -238,11 +236,3 @@ if (!loadGame()) {
   if (state.status === 'lost') showModal('Вы проиграли', 'Закончились ходы.');
   animationId = requestAnimationFrame(gameLoop);
 }
-
-
-
-
-
-
-
-
