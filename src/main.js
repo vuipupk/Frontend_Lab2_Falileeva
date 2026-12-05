@@ -1,5 +1,5 @@
 import confetti from 'canvas-confetti';
-import { EMOJIS, shuffle, isMatch, checkWin, checkLose } from './logic.js';
+import { EMOJIS, MAX_MOVES, shuffle, isMatch, checkWin, checkLose } from './logic.js';
 import './style.css';
 
 const elements = {
@@ -30,10 +30,12 @@ let state = {
 
 let lastFrameTime = 0;
 let animationId = null;
+let flipTimeoutId = null;
 
 function saveGame() {
   const dataToSave = {
     cards: state.cards,
+    flipped: state.flipped,
     matched: state.matched,
     moves: state.moves,
     status: state.status,
@@ -50,19 +52,33 @@ function loadGame() {
 
   try {
     const parsed = JSON.parse(savedData);
-    if (Array.isArray(parsed.cards) && Array.isArray(parsed.matched)) {
+
+    if (
+      Array.isArray(parsed.cards) &&
+      Array.isArray(parsed.matched) &&
+      Array.isArray(parsed.chat) &&
+      Array.isArray(parsed.matchHistory)
+    ) {
+      let savedFlipped = Array.isArray(parsed.flipped) ? parsed.flipped : [];
+      if (savedFlipped.length >= 2) savedFlipped = [];
+
       state = {
         ...state,
         cards: parsed.cards,
+        flipped: savedFlipped,
         matched: parsed.matched,
         moves: parsed.moves || 0,
         status: parsed.status || 'playing',
-        matchHistory: parsed.matchHistory || [],
-        chat: parsed.chat || [],
+        matchHistory: parsed.matchHistory,
+        chat: parsed.chat,
         elapsedTime: parsed.elapsedTime || 0,
-        flipped: [],
         locked: false,
       };
+
+      if (state.moves >= MAX_MOVES && state.status !== 'won' && state.matched.length < 16) {
+        state.status = 'lost';
+      }
+
       return true;
     }
   } catch {
@@ -72,6 +88,7 @@ function loadGame() {
 }
 
 function initGame() {
+  if (flipTimeoutId) clearTimeout(flipTimeoutId);
   const doubleEmojis = [...EMOJIS, ...EMOJIS];
   state = {
     cards: shuffle(doubleEmojis),
@@ -92,16 +109,19 @@ function initGame() {
   if (!animationId) gameLoop(performance.now());
 }
 
+function updateTimerDisplay() {
+  const seconds = Math.floor(state.elapsedTime / 1000);
+  const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
+  const secs = String(seconds % 60).padStart(2, '0');
+  elements.timer.textContent = `${mins}:${secs}`;
+}
+
 function gameLoop(timestamp) {
   if (state.status === 'playing' && !state.locked) {
     const deltaTime = timestamp - lastFrameTime;
     if (deltaTime > 0 && deltaTime < 1000) {
       state.elapsedTime += deltaTime;
-
-      const seconds = Math.floor(state.elapsedTime / 1000);
-      const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
-      const secs = String(seconds % 60).padStart(2, '0');
-      elements.timer.textContent = `${mins}:${secs}`;
+      updateTimerDisplay();
     }
   }
   lastFrameTime = timestamp;
@@ -110,6 +130,9 @@ function gameLoop(timestamp) {
 
 function render() {
   elements.movesCount.textContent = state.moves;
+
+  updateTimerDisplay();
+
   elements.board.innerHTML = '';
 
   state.cards.forEach((emoji, index) => {
@@ -153,6 +176,7 @@ function render() {
 
 function handleCardClick(event) {
   if (state.locked || state.status !== 'playing') return;
+  if (state.flipped.length >= 2) return;
   const card = event.target.closest('.card');
   if (!card) return;
 
@@ -180,7 +204,7 @@ function handleCardClick(event) {
       }
     } else {
       state.locked = true;
-      setTimeout(() => {
+      flipTimeoutId = setTimeout(() => {
         state.flipped = [];
         state.locked = false;
         if (checkLose(state.moves, state.matched)) {
@@ -232,7 +256,7 @@ if (!loadGame()) {
   initGame();
 } else {
   render();
-  if (state.status === 'won') showModal('Вы победили!', 'Вы нашли все пары!');
-  if (state.status === 'lost') showModal('Вы проиграли', 'Закончились ходы.');
+  if (state.status === 'won') showModal('Вы победили! 🎉', 'Вы нашли все пары!');
+  if (state.status === 'lost') showModal('Вы проиграли 😢', 'Закончились ходы.');
   animationId = requestAnimationFrame(gameLoop);
 }
