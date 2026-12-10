@@ -1,46 +1,13 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Игра Мемори</title>
+    <title>frontend-game-lab1</title>
   </head>
   <body>
-    <div id="info-panel">
-      <h1>Игра Мемори</h1>
-      <p>Ходы: <span id="moves-count">0</span> / 15</p>
-      <p>Время: <span id="timer">00:00</span></p>
-    </div>
-
-    <div id="game-container">
-      <div id="board"></div>
-      <div id="sidebar">
-        <div class="panel">
-          <h3>Журнал событий</h3>
-          <input
-            type="text"
-            id="chat-input"
-            placeholder="Введите текст и нажмите Enter"
-          />
-          <ul id="chat-list"></ul>
-        </div>
-        <div class="panel">
-          <h3>Найденные пары</h3>
-          <ul id="match-list"></ul>
-        </div>
-      </div>
-    </div>
-
-    <button id="restart-btn">Начать заново</button>
-
-    <div id="message-modal" class="modal hidden">
-      <div class="modal-content">
-        <h2 id="modal-title">Заголовок</h2>
-        <p id="modal-text">Текст сообщения</p>
-        <button id="modal-restart-btn">Играть снова</button>
-      </div>
-    </div>
-
-    <script type="module" src="/src/main.js"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
