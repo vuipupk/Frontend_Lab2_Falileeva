@@ -1,122 +1,216 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState, useEffect, useRef, useCallback } from 'react';
+import confetti from 'canvas-confetti';
+import { Header } from './components/Header';
+import { Board } from './components/Board';
+import { Sidebar } from './components/Sidebar';
+import { Modal } from './components/Modal';
+import { EMOJIS, MAX_MOVES, shuffle, isMatch, checkWin, checkLose } from './logic';
+import type { GameState, CardData } from './types';
+import './App.css';
+
+const initialState: GameState = {
+  cards: [],
+  flipped: [],
+  matched: [],
+  moves: 0,
+  status: 'playing',
+  locked: false,
+  chat: [],
+  matchHistory: [],
+  elapsedTime: 0,
+};
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [state, setState] = useState<GameState>(initialState);
+  const stateRef = useRef(state);
+  const timerRef = useRef<number | null>(null);
+  const flipTimeoutRef = useRef<number | null>(null);
+  const lastFrameTime = useRef<number>(0);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  const saveGame = useCallback((currentState: GameState) => {
+    const dataToSave = {
+      cards: currentState.cards,
+      flipped: currentState.flipped,
+      matched: currentState.matched,
+      moves: currentState.moves,
+      status: currentState.status,
+      matchHistory: currentState.matchHistory,
+      chat: currentState.chat,
+      elapsedTime: currentState.elapsedTime,
+    };
+    localStorage.setItem('memoryGameState', JSON.stringify(dataToSave));
+  }, []);
+
+  const initGame = useCallback(() => {
+    if (flipTimeoutRef.current) window.clearTimeout(flipTimeoutRef.current);
+    
+    const doubleEmojis = [...EMOJIS, ...EMOJIS];
+    const newCards: CardData[] = shuffle(doubleEmojis).map((emoji: string, index: number) => ({
+      id: index,
+      emoji,
+    }));
+
+    const newState: GameState = {
+      ...initialState,
+      cards: newCards,
+    };
+    
+    setState(newState);
+    lastFrameTime.current = performance.now();
+    localStorage.removeItem('memoryGameState');
+    saveGame(newState);
+  }, [saveGame]);
+
+  useEffect(() => {
+    const savedData = localStorage.getItem('memoryGameState');
+    if (savedData) {
+      try {
+        const parsed = JSON.parse(savedData);
+        if (
+          Array.isArray(parsed.cards) &&
+          Array.isArray(parsed.matched) &&
+          Array.isArray(parsed.chat) &&
+          Array.isArray(parsed.matchHistory)
+        ) {
+          let savedFlipped = Array.isArray(parsed.flipped) ? parsed.flipped : [];
+          if (savedFlipped.length >= 2) savedFlipped = [];
+
+          const loadedState: GameState = {
+            ...initialState,
+            cards: parsed.cards,
+            flipped: savedFlipped,
+            matched: parsed.matched,
+            moves: parsed.moves || 0,
+            status: parsed.status || 'playing',
+            matchHistory: parsed.matchHistory,
+            chat: parsed.chat,
+            elapsedTime: parsed.elapsedTime || 0,
+          };
+
+          if (loadedState.moves >= MAX_MOVES && loadedState.status !== 'won' && loadedState.matched.length < 16) {
+            loadedState.status = 'lost';
+          }
+
+          setState(loadedState);
+          lastFrameTime.current = performance.now();
+          return;
+        }
+      } catch {
+        localStorage.removeItem('memoryGameState');
+      }
+    }
+    initGame();
+  }, [initGame]);
+
+  useEffect(() => {
+    const loop = (timestamp: number) => {
+      const current = stateRef.current;
+      if (current.status === 'playing' && !current.locked) {
+        const deltaTime = timestamp - lastFrameTime.current;
+        if (deltaTime > 0 && deltaTime < 1000) {
+          setState((prev) => ({
+            ...prev,
+            elapsedTime: prev.elapsedTime + deltaTime,
+          }));
+        }
+      }
+      lastFrameTime.current = timestamp;
+      timerRef.current = requestAnimationFrame(loop);
+    };
+
+    timerRef.current = requestAnimationFrame(loop);
+    return () => {
+      if (timerRef.current) cancelAnimationFrame(timerRef.current);
+    };
+  }, []);
+
+  const handleCardClick = (index: number) => {
+    setState((prev) => {
+      if (prev.locked || prev.status !== 'playing' || prev.flipped.length >= 2) return prev;
+      if (prev.flipped.includes(index) || prev.matched.includes(index)) return prev;
+
+      const newFlipped = [...prev.flipped, index];
+      let newState = { ...prev, flipped: newFlipped };
+
+      if (newFlipped.length === 2) {
+        newState.moves += 1;
+        const [first, second] = newFlipped;
+
+        if (isMatch(prev.cards[first].emoji, prev.cards[second].emoji)) {
+          newState.matched = [...prev.matched, first, second];
+          newState.flipped = [];
+          newState.matchHistory = [...prev.matchHistory, `${prev.cards[first].emoji} ${prev.cards[second].emoji}`];
+
+          if (checkWin(newState.matched)) {
+            newState.status = 'won';
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+          } else if (checkLose(newState.moves, newState.matched)) {
+            newState.status = 'lost';
+          }
+        } else {
+          newState.locked = true;
+          flipTimeoutRef.current = window.setTimeout(() => {
+            setState((current) => {
+              const updated = { ...current, flipped: [], locked: false };
+              if (checkLose(updated.moves, updated.matched)) updated.status = 'lost';
+              saveGame(updated);
+              return updated;
+            });
+          }, 1000);
+        }
+      }
+
+      saveGame(newState);
+      return newState;
+    });
+  };
+
+  const handleAddChat = (msg: string) => {
+    setState((prev) => {
+      const newState = { ...prev, chat: [...prev.chat, msg] };
+      saveGame(newState);
+      return newState;
+    });
+  };
+
+  const handleRemoveChat = (index: number) => {
+    setState((prev) => {
+      const newChat = [...prev.chat];
+      newChat.splice(index, 1);
+      const newState = { ...prev, chat: newChat };
+      saveGame(newState);
+      return newState;
+    });
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app-container">
+      <Header moves={state.moves} maxMoves={MAX_MOVES} elapsedTime={state.elapsedTime} />
+      
+      <div id="game-container">
+        <Board
+          cards={state.cards}
+          flipped={state.flipped}
+          matched={state.matched}
+          onCardClick={handleCardClick}
+        />
+        <Sidebar
+          chat={state.chat}
+          matchHistory={state.matchHistory}
+          onAddChat={handleAddChat}
+          onRemoveChat={handleRemoveChat}
+        />
+      </div>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      <button id="restart-btn" onClick={initGame}>Начать заново</button>
+      
+      <Modal status={state.status} onRestart={initGame} />
+    </div>
+  );
 }
 
-export default App
+export default App;
