@@ -1,0 +1,29 @@
+import { memo } from 'react';
+import type { CardData } from '../types';
+
+interface CardItemProps {
+  card: CardData;
+  index: number;
+  isFlipped: boolean;
+  isMatched: boolean;
+  onClick: (index: number) => void;
+}
+
+export const CardItem = memo(function CardItem({
+  card,
+  index,
+  isFlipped,
+  isMatched,
+  onClick,
+}: CardItemProps) {
+  let className = 'card';
+  if (isFlipped || isMatched) className += ' flipped';
+  if (isMatched) className += ' matched';
+
+  return (
+    <div className={className} onClick={() => onClick(index)}>
+      <div className="card-front">?</div>
+      <div className="card-back">{card.emoji}</div>
+    </div>
+  );
+});
