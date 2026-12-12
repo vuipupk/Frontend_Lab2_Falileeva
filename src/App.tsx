@@ -21,7 +21,51 @@ const initialState: GameState = {
 };
 
 function App() {
-  const [state, setState] = useState<GameState>(initialState);
+  const [state, setState] = useState<GameState>(() => {
+    const savedData = localStorage.getItem('memoryGameStateReact');
+    if (savedData) {
+      try {
+        const parsed = JSON.parse(savedData);
+        if (
+          Array.isArray(parsed.cards) &&
+          Array.isArray(parsed.matched) &&
+          Array.isArray(parsed.chat) &&
+          Array.isArray(parsed.matchHistory)
+        ) {
+          let savedFlipped = Array.isArray(parsed.flipped) ? parsed.flipped : [];
+          if (savedFlipped.length >= 2) savedFlipped = [];
+          
+          const loadedState: GameState = {
+            ...initialState,
+            cards: parsed.cards,
+            flipped: savedFlipped,
+            matched: parsed.matched,
+            moves: parsed.moves || 0,
+            status: parsed.status || 'playing',
+            matchHistory: parsed.matchHistory,
+            chat: parsed.chat,
+            elapsedTime: parsed.elapsedTime || 0,
+          };
+
+          if (loadedState.moves >= MAX_MOVES && loadedState.status !== 'won' && loadedState.matched.length < 16) {
+            loadedState.status = 'lost';
+          }
+          return loadedState;
+        }
+      } catch {
+        localStorage.removeItem('memoryGameStateReact');
+      }
+    }
+    
+    const doubleEmojis = [...EMOJIS, ...EMOJIS];
+    const newCards: CardData[] = shuffle(doubleEmojis).map((emoji: string, index: number) => ({
+      id: index,
+      emoji,
+    }));
+    
+    return { ...initialState, cards: newCards };
+  });
+
   const stateRef = useRef(state);
   const timerRef = useRef<number | null>(null);
   const flipTimeoutRef = useRef<number | null>(null);
@@ -42,7 +86,7 @@ function App() {
       chat: currentState.chat,
       elapsedTime: currentState.elapsedTime,
     };
-    localStorage.setItem('memoryGameState', JSON.stringify(dataToSave));
+    localStorage.setItem('memoryGameStateReact', JSON.stringify(dataToSave));
   }, []);
 
   const initGame = useCallback(() => {
@@ -61,57 +105,21 @@ function App() {
     
     setState(newState);
     lastFrameTime.current = performance.now();
-    localStorage.removeItem('memoryGameState');
+    localStorage.removeItem('memoryGameStateReact');
     saveGame(newState);
   }, [saveGame]);
 
   useEffect(() => {
-    const savedData = localStorage.getItem('memoryGameState');
-    if (savedData) {
-      try {
-        const parsed = JSON.parse(savedData);
-        if (
-          Array.isArray(parsed.cards) &&
-          Array.isArray(parsed.matched) &&
-          Array.isArray(parsed.chat) &&
-          Array.isArray(parsed.matchHistory)
-        ) {
-          let savedFlipped = Array.isArray(parsed.flipped) ? parsed.flipped : [];
-          if (savedFlipped.length >= 2) savedFlipped = [];
-
-          const loadedState: GameState = {
-            ...initialState,
-            cards: parsed.cards,
-            flipped: savedFlipped,
-            matched: parsed.matched,
-            moves: parsed.moves || 0,
-            status: parsed.status || 'playing',
-            matchHistory: parsed.matchHistory,
-            chat: parsed.chat,
-            elapsedTime: parsed.elapsedTime || 0,
-          };
-
-          if (loadedState.moves >= MAX_MOVES && loadedState.status !== 'won' && loadedState.matched.length < 16) {
-            loadedState.status = 'lost';
-          }
-
-          setState(loadedState);
-          lastFrameTime.current = performance.now();
-          return;
-        }
-      } catch {
-        localStorage.removeItem('memoryGameState');
-      }
-    }
-    initGame();
-  }, [initGame]);
+    lastFrameTime.current = performance.now();
+  }, []);
 
   useEffect(() => {
     const loop = (timestamp: number) => {
       const current = stateRef.current;
       if (current.status === 'playing' && !current.locked) {
         const deltaTime = timestamp - lastFrameTime.current;
-        if (deltaTime > 0 && deltaTime < 1000) {
+        
+        if (deltaTime > 0) {
           setState((prev) => ({
             ...prev,
             elapsedTime: prev.elapsedTime + deltaTime,
@@ -134,7 +142,7 @@ function App() {
       if (prev.flipped.includes(index) || prev.matched.includes(index)) return prev;
 
       const newFlipped = [...prev.flipped, index];
-      let newState = { ...prev, flipped: newFlipped };
+      const newState = { ...prev, flipped: newFlipped };
 
       if (newFlipped.length === 2) {
         newState.moves += 1;
