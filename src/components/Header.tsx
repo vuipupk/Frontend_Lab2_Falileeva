@@ -12,8 +12,15 @@ export function Header({ moves, maxMoves, elapsedTime }: HeaderProps) {
   return (
     <div id="info-panel">
       <h1>Игра Мемори</h1>
-      <p>Ходы: <span>{moves}</span> / {maxMoves}</p>
-      <p>Время: <span>{mins}:{secs}</span></p>
+      <p>
+        Ходы: <span>{moves}</span> / {maxMoves}
+      </p>
+      <p>
+        Время:{' '}
+        <span>
+          {mins}:{secs}
+        </span>
+      </p>
     </div>
   );
 }

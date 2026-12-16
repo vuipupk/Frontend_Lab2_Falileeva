@@ -1,16 +1,22 @@
-import { useState } from 'react';
+import { memo, useState, type KeyboardEvent } from 'react';
+import type { ChatMessage } from '../types';
 
 interface SidebarProps {
-  chat: string[];
+  chat: ChatMessage[];
   matchHistory: string[];
   onAddChat: (message: string) => void;
-  onRemoveChat: (index: number) => void;
+  onRemoveChat: (id: string) => void;
 }
 
-export function Sidebar({ chat, matchHistory, onAddChat, onRemoveChat }: SidebarProps) {
+export const Sidebar = memo(function Sidebar({
+  chat,
+  matchHistory,
+  onAddChat,
+  onRemoveChat,
+}: SidebarProps) {
   const [inputValue, setInputValue] = useState('');
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && inputValue.trim() !== '') {
       onAddChat(inputValue.trim());
       setInputValue('');
@@ -29,9 +35,13 @@ export function Sidebar({ chat, matchHistory, onAddChat, onRemoveChat }: Sidebar
           onKeyDown={handleKeyDown}
         />
         <ul>
-          {chat.map((msg, index) => (
-            <li key={index} onClick={() => onRemoveChat(index)} title="Нажмите, чтобы удалить">
-              {msg}
+          {chat.map((msg) => (
+            <li
+              key={msg.id}
+              onClick={() => onRemoveChat(msg.id)}
+              title="Нажмите, чтобы удалить"
+            >
+              {msg.text}
             </li>
           ))}
         </ul>
@@ -40,8 +50,8 @@ export function Sidebar({ chat, matchHistory, onAddChat, onRemoveChat }: Sidebar
       <div className="panel">
         <h3>Найденные пары</h3>
         <ul>
-          {matchHistory.map((pair, index) => (
-            <li key={index} style={{ cursor: 'default' }}>
+          {matchHistory.map((pair) => (
+            <li key={pair} style={{ cursor: 'default' }}>
               {pair}
             </li>
           ))}
@@ -49,4 +59,4 @@ export function Sidebar({ chat, matchHistory, onAddChat, onRemoveChat }: Sidebar
       </div>
     </div>
   );
-}
+});

@@ -1,5 +1,7 @@
-export const EMOJIS: string[] = ['🍎', '🍌', '🍇', '🍒', '🍉', '🍋', '🥝', '🍓'];
-export const MAX_MOVES: number = 15;
+import type { CardData, ChatMessage, GameState, GameStatus } from './types';
+
+export const EMOJIS = ['🍎', '🍌', '🍇', '🍒', '🍉', '🍋', '🥝', '🍓'];
+export const MAX_MOVES = 15;
 
 export function shuffle<T>(array: T[]): T[] {
   const newArray = [...array];
@@ -8,6 +10,11 @@ export function shuffle<T>(array: T[]): T[] {
     [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
   }
   return newArray;
+}
+
+export function createDeck(): CardData[] {
+  const doubleEmojis = [...EMOJIS, ...EMOJIS];
+  return shuffle(doubleEmojis).map((emoji, index) => ({ id: index, emoji }));
 }
 
 export function isMatch(card1: string, card2: string): boolean {
@@ -20,4 +27,109 @@ export function checkWin(matched: number[]): boolean {
 
 export function checkLose(moves: number, matched: number[]): boolean {
   return moves >= MAX_MOVES && matched.length < 16;
+}
+
+export function validateSavedState(raw: unknown): GameState | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const data = raw as Record<string, unknown>;
+
+  if (!Array.isArray(data.cards) || data.cards.length !== 16) return null;
+  const cards: CardData[] = [];
+  for (const item of data.cards) {
+    if (typeof item !== 'object' || item === null) return null;
+    const card = item as Record<string, unknown>;
+    if (
+      typeof card.id !== 'number' ||
+      !Number.isInteger(card.id) ||
+      typeof card.emoji !== 'string'
+    ) {
+      return null;
+    }
+    cards.push({ id: card.id, emoji: card.emoji });
+  }
+
+  if (
+    !Array.isArray(data.matched) ||
+    !data.matched.every(
+      (i: unknown) =>
+        typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < 16
+    )
+  ) {
+    return null;
+  }
+  const matched = data.matched as number[];
+  if (matched.length % 2 !== 0) return null;
+  for (let i = 0; i < matched.length; i += 2) {
+    if (cards[matched[i]].emoji !== cards[matched[i + 1]].emoji) return null;
+  }
+
+  if (!Array.isArray(data.flipped)) return null;
+  const flipped = data.flipped.filter(
+    (i: unknown): i is number =>
+      typeof i === 'number' &&
+      Number.isInteger(i) &&
+      i >= 0 &&
+      i < 16 &&
+      !matched.includes(i)
+  );
+  if (flipped.length > 1) flipped.length = 0;
+
+  const moves =
+    typeof data.moves === 'number' &&
+    Number.isInteger(data.moves) &&
+    data.moves >= 0
+      ? data.moves
+      : 0;
+
+  const elapsedTime =
+    typeof data.elapsedTime === 'number' &&
+    Number.isFinite(data.elapsedTime) &&
+    data.elapsedTime >= 0
+      ? data.elapsedTime
+      : 0;
+
+  if (!Array.isArray(data.chat)) return null;
+  const chat: ChatMessage[] = [];
+  for (let i = 0; i < data.chat.length; i++) {
+    const item = data.chat[i];
+    if (typeof item === 'string') {
+      chat.push({ id: `old-${i}`, text: item });
+    } else if (
+      typeof item === 'object' &&
+      item !== null &&
+      typeof (item as ChatMessage).id === 'string' &&
+      typeof (item as ChatMessage).text === 'string'
+    ) {
+      chat.push({
+        id: (item as ChatMessage).id,
+        text: (item as ChatMessage).text,
+      });
+    } else {
+      return null;
+    }
+  }
+
+  const matchHistory =
+    Array.isArray(data.matchHistory) &&
+    data.matchHistory.every((i) => typeof i === 'string')
+      ? (data.matchHistory as string[])
+      : [];
+
+  const status: GameStatus = checkWin(matched)
+    ? 'won'
+    : checkLose(moves, matched)
+      ? 'lost'
+      : 'playing';
+
+  return {
+    cards,
+    flipped,
+    matched,
+    moves,
+    status,
+    locked: false,
+    chat,
+    matchHistory,
+    elapsedTime,
+  };
 }

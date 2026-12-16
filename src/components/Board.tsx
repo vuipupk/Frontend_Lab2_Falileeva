@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { CardData } from '../types';
 import { CardItem } from './CardItem';
 
@@ -8,7 +9,12 @@ interface BoardProps {
   onCardClick: (index: number) => void;
 }
 
-export function Board({ cards, flipped, matched, onCardClick }: BoardProps) {
+export const Board = memo(function Board({
+  cards,
+  flipped,
+  matched,
+  onCardClick,
+}: BoardProps) {
   return (
     <div id="board">
       {cards.map((card, index) => (
@@ -23,4 +29,4 @@ export function Board({ cards, flipped, matched, onCardClick }: BoardProps) {
       ))}
     </div>
   );
-}
+});

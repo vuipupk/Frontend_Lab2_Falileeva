@@ -5,6 +5,11 @@ export interface CardData {
   emoji: string;
 }
 
+export interface ChatMessage {
+  id: string;
+  text: string;
+}
+
 export interface GameState {
   cards: CardData[];
   flipped: number[];
@@ -12,7 +17,7 @@ export interface GameState {
   moves: number;
   status: GameStatus;
   locked: boolean;
-  chat: string[];
+  chat: ChatMessage[];
   matchHistory: string[];
   elapsedTime: number;
 }
