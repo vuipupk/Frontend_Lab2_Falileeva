@@ -68,30 +68,43 @@ function App() {
     setState(createInitialState());
   }, []);
 
-  useEffect(() => {
+   useEffect(() => {
     lastFrameTime.current = performance.now();
     let lastSecond = Math.floor(elapsedRef.current / 1000);
 
+    const handleVisibilityChange = () => {
+      lastFrameTime.current = performance.now();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     const loop = (timestamp: number) => {
       const current = stateRef.current;
-      if (current.status === 'playing' && !current.locked) {
-        const delta = timestamp - lastFrameTime.current;
-        if (delta > 0) {
-          elapsedRef.current += delta;
-          const currentSecond = Math.floor(elapsedRef.current / 1000);
-          if (currentSecond !== lastSecond) {
-            lastSecond = currentSecond;
-            const elapsed = elapsedRef.current;
-            setState((prev) => ({ ...prev, elapsedTime: elapsed }));
-          }
+      const delta = timestamp - lastFrameTime.current;
+
+      if (
+        !document.hidden &&
+        current.status === 'playing' &&
+        !current.locked &&
+        delta > 0 &&
+        delta < 1000
+      ) {
+        elapsedRef.current += delta;
+        const currentSecond = Math.floor(elapsedRef.current / 1000);
+        if (currentSecond !== lastSecond) {
+          lastSecond = currentSecond;
+          const elapsed = elapsedRef.current;
+          setState((prev) => ({ ...prev, elapsedTime: elapsed }));
         }
       }
+
       lastFrameTime.current = timestamp;
       rafRef.current = requestAnimationFrame(loop);
     };
 
     rafRef.current = requestAnimationFrame(loop);
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, []);
