@@ -18,6 +18,5 @@ export interface GameState {
   status: GameStatus;
   locked: boolean;
   chat: ChatMessage[];
-  matchHistory: string[];
   elapsedTime: number;
 }

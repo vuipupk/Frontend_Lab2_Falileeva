@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import confetti from 'canvas-confetti';
 import { Header } from './components/Header';
 import { Board } from './components/Board';
@@ -26,7 +26,6 @@ function createInitialState(): GameState {
     status: 'playing',
     locked: false,
     chat: [],
-    matchHistory: [],
     elapsedTime: 0,
   };
 }
@@ -82,7 +81,8 @@ function App() {
           const currentSecond = Math.floor(elapsedRef.current / 1000);
           if (currentSecond !== lastSecond) {
             lastSecond = currentSecond;
-            setState((prev) => ({ ...prev, elapsedTime: elapsedRef.current }));
+            const elapsed = elapsedRef.current;
+            setState((prev) => ({ ...prev, elapsedTime: elapsed }));
           }
         }
       }
@@ -145,10 +145,6 @@ function App() {
 
       if (isMatch(prev.cards[first].emoji, prev.cards[second].emoji)) {
         const matched = [...prev.matched, first, second];
-        const matchHistory = [
-          ...prev.matchHistory,
-          `${prev.cards[first].emoji} ${prev.cards[second].emoji}`,
-        ];
         const status: GameStatus = checkWin(matched)
           ? 'won'
           : checkLose(moves, matched)
@@ -161,7 +157,6 @@ function App() {
           moves,
           status,
           locked: false,
-          matchHistory,
         };
       }
 
@@ -170,12 +165,10 @@ function App() {
   }, []);
 
   const handleAddChat = useCallback((text: string) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setState((prev) => ({
       ...prev,
-      chat: [
-        ...prev.chat,
-        { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, text },
-      ],
+      chat: [...prev.chat, { id, text }],
     }));
   }, []);
 
@@ -185,6 +178,18 @@ function App() {
       chat: prev.chat.filter((msg) => msg.id !== id),
     }));
   }, []);
+
+  const matchHistory = useMemo(() => {
+    const pairs: string[] = [];
+    for (let i = 0; i < state.matched.length; i += 2) {
+      const first = state.cards[state.matched[i]];
+      const second = state.cards[state.matched[i + 1]];
+      if (first && second) {
+        pairs.push(`${first.emoji} ${second.emoji}`);
+      }
+    }
+    return pairs;
+  }, [state.matched, state.cards]);
 
   return (
     <div className="app-container">
@@ -199,7 +204,7 @@ function App() {
         />
         <Sidebar
           chat={state.chat}
-          matchHistory={state.matchHistory}
+          matchHistory={matchHistory}
           onAddChat={handleAddChat}
           onRemoveChat={handleRemoveChat}
         />

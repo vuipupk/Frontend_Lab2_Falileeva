@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
+  EMOJIS,
   isMatch,
   checkWin,
   checkLose,
-  createDeck,
   validateSavedState,
 } from './logic';
 
@@ -27,46 +27,70 @@ describe('Правила игры', () => {
 });
 
 describe('Валидация сохранений', () => {
-  it('отклоняет повреждённый чат', () => {
-    const raw = {
-      cards: createDeck(),
+  const createValidRaw = () => {
+    const cards = EMOJIS.flatMap((emoji, index) => [
+      { id: index * 2, emoji },
+      { id: index * 2 + 1, emoji },
+    ]);
+    return {
+      cards,
       flipped: [],
       matched: [],
       moves: 0,
       status: 'playing',
-      chat: [0],
-      matchHistory: [],
+      chat: [],
       elapsedTime: 0,
     };
+  };
+
+  it('отклоняет matched из 16 нулей', () => {
+    const raw = { ...createValidRaw(), matched: Array(16).fill(0) };
+    expect(validateSavedState(raw)).toBeNull();
+  });
+
+  it('отклоняет произвольную строку вместо emoji', () => {
+    const raw = createValidRaw();
+    raw.cards[0].emoji = 'not-an-emoji';
+    expect(validateSavedState(raw)).toBeNull();
+  });
+
+  it('отклоняет подмену emoji на другой из набора', () => {
+    const raw = createValidRaw();
+    raw.cards[0].emoji = '🍌';
+    expect(validateSavedState(raw)).toBeNull();
+  });
+
+  it('отклоняет дубли id', () => {
+    const raw = createValidRaw();
+    raw.cards[1].id = raw.cards[0].id;
+    expect(validateSavedState(raw)).toBeNull();
+  });
+
+  it('отклоняет moves меньше числа найденных пар', () => {
+    const raw = { ...createValidRaw(), matched: [0, 1], moves: 0 };
+    expect(validateSavedState(raw)).toBeNull();
+  });
+
+  it('не требует matchHistory и игнорирует его', () => {
+    const raw = createValidRaw();
+    const result = validateSavedState(raw);
+    expect(result).not.toBeNull();
+    expect(result?.matched).toEqual([]);
+  });
+
+  it('отклоняет повреждённый чат', () => {
+    const raw = { ...createValidRaw(), chat: [0] };
     expect(validateSavedState(raw)).toBeNull();
   });
 
   it('игнорирует подменённый статус победы без пар', () => {
-    const raw = {
-      cards: createDeck(),
-      flipped: [],
-      matched: [],
-      moves: 0,
-      status: 'won',
-      chat: [],
-      matchHistory: [],
-      elapsedTime: 0,
-    };
+    const raw = { ...createValidRaw(), status: 'won' };
     const result = validateSavedState(raw);
     expect(result?.status).toBe('playing');
   });
 
   it('выставляет поражение при 15 ходах', () => {
-    const raw = {
-      cards: createDeck(),
-      flipped: [],
-      matched: [],
-      moves: 15,
-      status: 'playing',
-      chat: [],
-      matchHistory: [],
-      elapsedTime: 0,
-    };
+    const raw = { ...createValidRaw(), moves: 15, status: 'playing' };
     const result = validateSavedState(raw);
     expect(result?.status).toBe('lost');
   });
