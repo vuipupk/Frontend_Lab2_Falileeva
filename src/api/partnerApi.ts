@@ -1,5 +1,4 @@
-import { API_URL, USE_MOCK } from './config';
-import { mockFetchCategories, mockFetchItems } from './mockPartnerApi';
+import { API_URL } from './config';
 import { ApiError } from './errors';
 import type { FetchItemsParams, PartnerItem } from './types';
 
@@ -27,8 +26,6 @@ async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 export async function fetchCategories(signal?: AbortSignal): Promise<string[]> {
-  if (USE_MOCK) return mockFetchCategories(signal);
-
   const data = await request<unknown>('/products/category-list', signal);
   if (!Array.isArray(data) || !data.every((item) => typeof item === 'string')) {
     throw new ApiError('format', 'Invalid categories response');
@@ -40,9 +37,8 @@ export async function fetchItems(
   params: FetchItemsParams,
   signal?: AbortSignal
 ): Promise<PartnerItem[]> {
-  if (USE_MOCK) return mockFetchItems(params, signal);
-
   let path = `/products?limit=${params.limit ?? 20}`;
+
   if (params.query) {
     path = `/products/search?q=${encodeURIComponent(params.query)}&limit=${params.limit ?? 20}`;
   } else if (params.category) {
@@ -50,6 +46,7 @@ export async function fetchItems(
   }
 
   const data = await request<unknown>(path, signal);
+
   if (
     typeof data !== 'object' ||
     data === null ||
@@ -67,6 +64,7 @@ export async function fetchItems(
       throw new ApiError('format', 'Invalid product item');
     }
     const item = product as Record<string, unknown>;
+
     if (
       typeof item.id !== 'number' ||
       typeof item.title !== 'string' ||
@@ -74,6 +72,7 @@ export async function fetchItems(
     ) {
       throw new ApiError('format', 'Invalid product fields');
     }
+
     items.push({ id: item.id, title: item.title, image: item.thumbnail });
   }
 

@@ -6,20 +6,33 @@ import { Sidebar } from './components/Sidebar';
 import { Modal } from './components/Modal';
 import {
   MAX_MOVES,
-  createDeck,
+  createDeckFromItems,
   isMatch,
   checkWin,
   checkLose,
   validateSavedState,
 } from './logic';
+import { fetchItems } from './api/partnerApi';
+import { ApiError } from './api/errors';
 import type { GameState, GameStatus } from './types';
 import './App.css';
 
 const STORAGE_KEY = 'memoryGameStateReact';
 
-function createInitialState(): GameState {
+type LoadStatus = 'loading' | 'success' | 'error' | 'empty';
+
+function getLoadErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === 'network') return 'Ошибка сети';
+    if (error.code === 'http') return 'Ошибка сервера';
+    if (error.code === 'format') return 'Неожиданный формат ответа';
+  }
+  return 'Ошибка загрузки';
+}
+
+function createEmptyState(): GameState {
   return {
-    cards: createDeck(),
+    cards: [],
     flipped: [],
     matched: [],
     moves: 0,
@@ -42,33 +55,86 @@ function loadInitialState(): GameState {
     }
     localStorage.removeItem(STORAGE_KEY);
   }
-  return createInitialState();
+  return createEmptyState();
 }
 
 function App() {
   const [state, setState] = useState<GameState>(loadInitialState);
+  const [loadStatus, setLoadStatus] = useState<LoadStatus>(() =>
+    state.cards.length === 16 ? 'success' : 'loading'
+  );
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const stateRef = useRef(state);
   const elapsedRef = useRef(state.elapsedTime);
   const lastFrameTime = useRef<number>(0);
   const rafRef = useRef<number | null>(null);
   const flipTimeoutRef = useRef<number | null>(null);
   const prevStatusRef = useRef<GameStatus>(state.status);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
   useEffect(() => {
+    if (state.cards.length !== 16) return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }, [state]);
 
-  const initGame = useCallback(() => {
-    elapsedRef.current = 0;
-    lastFrameTime.current = performance.now();
-    setState(createInitialState());
+  const loadDeck = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setLoadStatus('loading');
+    setLoadError(null);
+
+    try {
+      const items = await fetchItems({ limit: 8 }, controller.signal);
+      const unique = Array.from(new Map(items.map((item) => [item.id, item])).values());
+
+      if (unique.length < 8) {
+        setLoadStatus('empty');
+        return;
+      }
+
+      const deck = createDeckFromItems(unique.slice(0, 8));
+      elapsedRef.current = 0;
+      lastFrameTime.current = performance.now();
+
+      setState({
+        cards: deck,
+        flipped: [],
+        matched: [],
+        moves: 0,
+        status: 'playing',
+        locked: false,
+        chat: [],
+        elapsedTime: 0,
+      });
+      setLoadStatus('success');
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'aborted') return;
+      setLoadStatus('error');
+      setLoadError(getLoadErrorMessage(error));
+    }
   }, []);
 
-   useEffect(() => {
+  useEffect(() => {
+    if (state.cards.length === 0) {
+      void loadDeck();
+    }
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [loadDeck, state.cards.length]);
+
+  const initGame = useCallback(() => {
+    void loadDeck();
+  }, [loadDeck]);
+
+  useEffect(() => {
     lastFrameTime.current = performance.now();
     let lastSecond = Math.floor(elapsedRef.current / 1000);
 
@@ -83,6 +149,7 @@ function App() {
       const delta = timestamp - lastFrameTime.current;
 
       if (
+        current.cards.length === 16 &&
         !document.hidden &&
         current.status === 'playing' &&
         !current.locked &&
@@ -156,7 +223,7 @@ function App() {
       const [first, second] = newFlipped;
       const moves = prev.moves + 1;
 
-      if (isMatch(prev.cards[first].emoji, prev.cards[second].emoji)) {
+      if (isMatch(prev.cards[first], prev.cards[second])) {
         const matched = [...prev.matched, first, second];
         const status: GameStatus = checkWin(matched)
           ? 'won'
@@ -198,11 +265,47 @@ function App() {
       const first = state.cards[state.matched[i]];
       const second = state.cards[state.matched[i + 1]];
       if (first && second) {
-        pairs.push(`${first.emoji} ${second.emoji}`);
+        pairs.push(`${first.title} ${second.title}`);
       }
     }
     return pairs;
   }, [state.matched, state.cards]);
+
+  if (loadStatus === 'loading') {
+    return (
+      <div className="app-container">
+        <div id="info-panel">
+          <h1>Игра Мемори</h1>
+          <p>Загрузка карточек…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadStatus === 'error') {
+    return (
+      <div className="app-container">
+        <div id="info-panel">
+          <h1>Игра Мемори</h1>
+          <p>Не удалось загрузить карточки</p>
+          {loadError && <p>{loadError}</p>}
+          <button onClick={() => { void loadDeck(); }}>Повторить</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadStatus === 'empty') {
+    return (
+      <div className="app-container">
+        <div id="info-panel">
+          <h1>Игра Мемори</h1>
+          <p>Недостаточно данных для партии</p>
+          <button onClick={() => { void loadDeck(); }}>Повторить</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="app-container">

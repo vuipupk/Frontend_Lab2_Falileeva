@@ -1,16 +1,36 @@
 import { describe, it, expect } from 'vitest';
 import {
-  EMOJIS,
   isMatch,
   checkWin,
   checkLose,
+  createDeckFromItems,
   validateSavedState,
 } from './logic';
 
+const createItems = () =>
+  Array.from({ length: 8 }, (_, i) => ({
+    id: i + 1,
+    title: `Item ${i + 1}`,
+    image: `https://example.com/${i + 1}.png`,
+  }));
+
+const createValidRaw = () => ({
+  cards: createDeckFromItems(createItems()),
+  flipped: [] as number[],
+  matched: [] as number[],
+  moves: 0,
+  status: 'playing' as const,
+  chat: [] as unknown[],
+  elapsedTime: 0,
+});
+
 describe('Правила игры', () => {
   it('Правило 1: Совпадение карт', () => {
-    expect(isMatch('🍎', '🍎')).toBe(true);
-    expect(isMatch('🍎', '🍌')).toBe(false);
+    const a = { id: 0, pairId: 1, title: 'A', image: 'a' };
+    const b = { id: 1, pairId: 1, title: 'A', image: 'a' };
+    const c = { id: 2, pairId: 2, title: 'B', image: 'b' };
+    expect(isMatch(a, b)).toBe(true);
+    expect(isMatch(a, c)).toBe(false);
   });
 
   it('Правило 2: Победа при сборе всех пар', () => {
@@ -26,72 +46,81 @@ describe('Правила игры', () => {
   });
 });
 
+describe('Колода из API', () => {
+  it('создаёт 16 карточек из 8 товаров', () => {
+    const deck = createDeckFromItems(createItems());
+    expect(deck).toHaveLength(16);
+    const pairIds = new Set(deck.map((c) => c.pairId));
+    expect(pairIds.size).toBe(8);
+    const ids = new Set(deck.map((c) => c.id));
+    expect(ids.size).toBe(16);
+    for (const pairId of pairIds) {
+      expect(deck.filter((c) => c.pairId === pairId)).toHaveLength(2);
+    }
+  });
+});
+
 describe('Валидация сохранений', () => {
-  const createValidRaw = () => {
-    const cards = EMOJIS.flatMap((emoji, index) => [
-      { id: index * 2, emoji },
-      { id: index * 2 + 1, emoji },
-    ]);
-    return {
-      cards,
-      flipped: [],
-      matched: [],
-      moves: 0,
-      status: 'playing',
-      chat: [],
-      elapsedTime: 0,
-    };
-  };
+  it('принимает валидное сохранение', () => {
+    const result = validateSavedState(createValidRaw());
+    expect(result).not.toBeNull();
+    expect(result?.status).toBe('playing');
+  });
 
   it('отклоняет matched из 16 нулей', () => {
-    const raw = { ...createValidRaw(), matched: Array(16).fill(0) };
+    const raw = { ...createValidRaw(), matched: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
     expect(validateSavedState(raw)).toBeNull();
   });
 
-  it('отклоняет произвольную строку вместо emoji', () => {
+  it('отклоняет пустую картинку', () => {
     const raw = createValidRaw();
-    raw.cards[0].emoji = 'not-an-emoji';
-    expect(validateSavedState(raw)).toBeNull();
+    const cards = raw.cards.map((c, i) => (i === 0 ? { ...c, image: '' } : c));
+    expect(validateSavedState({ ...raw, cards })).toBeNull();
   });
 
-  it('отклоняет подмену emoji на другой из набора', () => {
+  it('отклоняет нестроковый title', () => {
     const raw = createValidRaw();
-    raw.cards[0].emoji = '🍌';
-    expect(validateSavedState(raw)).toBeNull();
+    const cards = raw.cards.map((c, i) => (i === 0 ? { ...c, title: 123 } : c));
+    expect(validateSavedState({ ...raw, cards })).toBeNull();
+  });
+
+  it('отклоняет нечисловой pairId', () => {
+    const raw = createValidRaw();
+    const cards = raw.cards.map((c, i) => (i === 0 ? { ...c, pairId: 'x' } : c));
+    expect(validateSavedState({ ...raw, cards })).toBeNull();
   });
 
   it('отклоняет дубли id', () => {
     const raw = createValidRaw();
-    raw.cards[1].id = raw.cards[0].id;
-    expect(validateSavedState(raw)).toBeNull();
+    const cards = raw.cards.map((c, i) => (i === 1 ? { ...c, id: raw.cards[0].id } : c));
+    expect(validateSavedState({ ...raw, cards })).toBeNull();
   });
 
   it('отклоняет moves меньше числа найденных пар', () => {
-    const raw = { ...createValidRaw(), matched: [0, 1], moves: 0 };
-    expect(validateSavedState(raw)).toBeNull();
-  });
-
-  it('не требует matchHistory и игнорирует его', () => {
     const raw = createValidRaw();
-    const result = validateSavedState(raw);
-    expect(result).not.toBeNull();
-    expect(result?.matched).toEqual([]);
+    const first = raw.cards.findIndex((c) => c.pairId === 1);
+    const second = raw.cards.findIndex((c, i) => i !== first && c.pairId === 1);
+    expect(
+      validateSavedState({ ...raw, matched: [first, second], moves: 0 })
+    ).toBeNull();
   });
 
   it('отклоняет повреждённый чат', () => {
-    const raw = { ...createValidRaw(), chat: [0] };
-    expect(validateSavedState(raw)).toBeNull();
+    expect(validateSavedState({ ...createValidRaw(), chat: [0] })).toBeNull();
   });
 
   it('игнорирует подменённый статус победы без пар', () => {
-    const raw = { ...createValidRaw(), status: 'won' };
-    const result = validateSavedState(raw);
+    const result = validateSavedState({ ...createValidRaw(), status: 'won' });
     expect(result?.status).toBe('playing');
   });
 
   it('выставляет поражение при 15 ходах', () => {
-    const raw = { ...createValidRaw(), moves: 15, status: 'playing' };
-    const result = validateSavedState(raw);
+    const result = validateSavedState({ ...createValidRaw(), moves: 15 });
     expect(result?.status).toBe('lost');
+  });
+
+  it('не требует matchHistory', () => {
+    const result = validateSavedState({ ...createValidRaw(), matchHistory: ['x'] });
+    expect(result).not.toBeNull();
   });
 });

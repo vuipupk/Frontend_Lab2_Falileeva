@@ -56,6 +56,21 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const path = url.pathname;
 
+  if (SCENARIO === 'empty') {
+    if (path === '/products/category-list') {
+      res.end(JSON.stringify([]));
+      return;
+    }
+    if (
+      path === '/products' ||
+      path === '/products/search' ||
+      path.startsWith('/products/category/')
+    ) {
+      res.end(JSON.stringify({ products: [] }));
+      return;
+    }
+  }
+
   if (path === '/products/category-list') {
     res.end(JSON.stringify(['fruits', 'vegetables']));
     return;

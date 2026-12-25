@@ -1,8 +1,16 @@
 export type GameStatus = 'playing' | 'won' | 'lost';
 
+export interface DeckItem {
+  id: number;
+  title: string;
+  image: string;
+}
+
 export interface CardData {
   id: number;
-  emoji: string;
+  pairId: number;
+  title: string;
+  image: string;
 }
 
 export interface ChatMessage {

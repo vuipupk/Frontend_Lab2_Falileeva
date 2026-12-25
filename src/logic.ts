@@ -1,6 +1,5 @@
-import type { CardData, ChatMessage, GameState, GameStatus } from './types';
+import type { CardData, ChatMessage, DeckItem, GameState, GameStatus } from './types';
 
-export const EMOJIS = ['🍎', '🍌', '🍇', '🍒', '🍉', '🍋', '🥝', '🍓'];
 export const MAX_MOVES = 15;
 
 export function shuffle<T>(array: T[]): T[] {
@@ -12,13 +11,30 @@ export function shuffle<T>(array: T[]): T[] {
   return newArray;
 }
 
-export function createDeck(): CardData[] {
-  const doubleEmojis = [...EMOJIS, ...EMOJIS];
-  return shuffle(doubleEmojis).map((emoji, index) => ({ id: index, emoji }));
+export function createDeckFromItems(items: DeckItem[]): CardData[] {
+  const selected = items.slice(0, 8);
+  const cards: CardData[] = [];
+
+  selected.forEach((item, index) => {
+    cards.push({
+      id: index * 2,
+      pairId: item.id,
+      title: item.title,
+      image: item.image,
+    });
+    cards.push({
+      id: index * 2 + 1,
+      pairId: item.id,
+      title: item.title,
+      image: item.image,
+    });
+  });
+
+  return shuffle(cards);
 }
 
-export function isMatch(card1: string, card2: string): boolean {
-  return card1 === card2;
+export function isMatch(card1: CardData, card2: CardData): boolean {
+  return card1.pairId === card2.pairId;
 }
 
 export function checkWin(matched: number[]): boolean {
@@ -37,7 +53,7 @@ export function validateSavedState(raw: unknown): GameState | null {
 
   const cards: CardData[] = [];
   const ids = new Set<number>();
-  const emojiCounts = new Map<string, number>();
+  const pairCounts = new Map<number, number>();
 
   for (const item of data.cards) {
     if (typeof item !== 'object' || item === null) return null;
@@ -46,20 +62,28 @@ export function validateSavedState(raw: unknown): GameState | null {
     if (
       typeof card.id !== 'number' ||
       !Number.isInteger(card.id) ||
-      typeof card.emoji !== 'string' ||
-      !EMOJIS.includes(card.emoji)
+      typeof card.pairId !== 'number' ||
+      !Number.isInteger(card.pairId) ||
+      typeof card.title !== 'string' ||
+      typeof card.image !== 'string' ||
+      card.image.length === 0
     ) {
       return null;
     }
 
     if (ids.has(card.id)) return null;
     ids.add(card.id);
-    emojiCounts.set(card.emoji, (emojiCounts.get(card.emoji) ?? 0) + 1);
-    cards.push({ id: card.id, emoji: card.emoji });
+    pairCounts.set(card.pairId, (pairCounts.get(card.pairId) ?? 0) + 1);
+    cards.push({
+      id: card.id,
+      pairId: card.pairId,
+      title: card.title,
+      image: card.image,
+    });
   }
 
-  if (emojiCounts.size !== EMOJIS.length) return null;
-  for (const count of emojiCounts.values()) {
+  if (pairCounts.size !== 8) return null;
+  for (const count of pairCounts.values()) {
     if (count !== 2) return null;
   }
 
@@ -78,7 +102,7 @@ export function validateSavedState(raw: unknown): GameState | null {
   if (matched.length % 2 !== 0) return null;
 
   for (let i = 0; i < matched.length; i += 2) {
-    if (cards[matched[i]].emoji !== cards[matched[i + 1]].emoji) return null;
+    if (cards[matched[i]].pairId !== cards[matched[i + 1]].pairId) return null;
   }
 
   const moves =

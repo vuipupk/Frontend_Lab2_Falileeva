@@ -21,9 +21,11 @@ export const CardItem = memo(function CardItem({
   if (isMatched) className += ' matched';
 
   return (
-    <div className={className} onClick={() => onClick(index)}>
+    <div className={className} onClick={() => onClick(index)} title={card.title}>
       <div className="card-front">?</div>
-      <div className="card-back">{card.emoji}</div>
+      <div className="card-back">
+        <img src={card.image} alt={card.title} className="card-image" />
+      </div>
     </div>
   );
 });
