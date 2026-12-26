@@ -233,3 +233,61 @@ button:hover {
   font-size: 14px;
   color: #4a6b80;
 }
+
+[data-theme='dark'] body {
+  background-color: #1b2430;
+  color: #e6edf3;
+}
+
+[data-theme='dark'] #info-panel,
+[data-theme='dark'] .panel,
+[data-theme='dark'] .modal-content {
+  background-color: #243040;
+  color: #e6edf3;
+}
+
+[data-theme='dark'] #info-panel h1,
+[data-theme='dark'] .panel h3,
+[data-theme='dark'] .modal-content h2 {
+  color: #9ecbff;
+}
+
+[data-theme='dark'] #info-panel p,
+[data-theme='dark'] .modal-content p,
+[data-theme='dark'] #active-filter {
+  color: #c2d0de;
+}
+
+[data-theme='dark'] .card-front {
+  background-color: #3b5b7a;
+}
+
+[data-theme='dark'] .card.matched .card-back {
+  background-color: #2a3a4a;
+  border-color: #6ea8fe;
+}
+
+[data-theme='dark'] .panel input,
+[data-theme='dark'] #filters-panel select,
+[data-theme='dark'] #filters-panel input {
+  background-color: #1b2430;
+  color: #e6edf3;
+  border-color: #445566;
+}
+
+[data-theme='dark'] .panel ul li {
+  color: #e6edf3;
+  border-bottom-color: #334455;
+}
+
+[data-theme='dark'] .panel ul li:hover {
+  background-color: #334455;
+}
+
+[data-theme='dark'] button {
+  background-color: #3b6ea5;
+}
+
+[data-theme='dark'] .card-back {
+  background-color: #243040;
+}

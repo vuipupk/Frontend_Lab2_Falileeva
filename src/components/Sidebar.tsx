@@ -1,5 +1,6 @@
 import { memo, useState, type KeyboardEvent } from 'react';
 import type { ChatMessage } from '../types';
+import { SettingsPanel } from './SettingsPanel';
 
 interface SidebarProps {
   chat: ChatMessage[];
@@ -50,13 +51,15 @@ export const Sidebar = memo(function Sidebar({
       <div className="panel">
         <h3>Найденные пары</h3>
         <ul>
-          {matchHistory.map((pair) => (
-            <li key={pair} style={{ cursor: 'default' }}>
+          {matchHistory.map((pair, index) => (
+            <li key={`${pair}-${index}`} style={{ cursor: 'default' }}>
               {pair}
             </li>
           ))}
         </ul>
       </div>
+
+      <SettingsPanel />
     </div>
   );
 });
