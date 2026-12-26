@@ -96,14 +96,13 @@ function App() {
     const controller = new AbortController();
 
     fetchCategories(controller.signal)
-      .then((list) => {
-        if (!controller.signal.aborted) {
-          setCategories(list);
-        }
-      })
-      .catch(() => {});
-
-    return () => controller.abort();
+    .then((list) => {
+    if (!controller.signal.aborted) {
+      setCategories(list);
+      setSelectedCategory((prev) => (prev && !list.includes(prev) ? '' : prev));
+    }
+    })
+    .catch(() => {});
   }, []);
 
   const loadDeck = useCallback(async (params: FetchItemsParams = {}) => {
