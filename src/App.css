@@ -210,3 +210,26 @@ button:hover {
   object-fit: contain;
   padding: 4px;
 }
+
+#filters-panel {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 15px;
+  align-items: center;
+}
+
+#filters-panel select,
+#filters-panel input {
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 14px;
+  background: #fff;
+  color: #1f3a4d;
+}
+
+#active-filter {
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: #4a6b80;
+}

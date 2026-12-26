@@ -5,7 +5,7 @@ const PORT = Number(process.env.PORT) || 3001;
 const SCENARIO = process.env.MOCK_SCENARIO || 'normal';
 
 function svgDataUrl(text, bg) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="100%" height="100%" fill="${bg}"/><text x="50%" y="50%" font-size="96" text-anchor="middle" dominant-baseline="middle" fill="white">${text}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="100%" height="100%" fill="${bg}"/><text x="50%" y="50%" font-size="96" text-anchor="middle" dominant-baseline="middle" font-family="'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif" fill="white">${text}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
@@ -20,12 +20,55 @@ const COLORS = [
   '#34495e',
 ];
 
-const products = Array.from({ length: 20 }, (_, i) => ({
-  id: i + 1,
-  title: `Item ${i + 1}`,
-  thumbnail: svgDataUrl(String(i + 1), COLORS[i % COLORS.length]),
-  category: i % 2 === 0 ? 'fruits' : 'vegetables',
-}));
+const FRUITS = [
+  { title: 'Яблоко', emoji: '🍎' },
+  { title: 'Банан', emoji: '🍌' },
+  { title: 'Груша', emoji: '🍐' },
+  { title: 'Вишня', emoji: '🍒' },
+  { title: 'Арбуз', emoji: '🍉' },
+  { title: 'Лимон', emoji: '🍋' },
+  { title: 'Киви', emoji: '🥝' },
+  { title: 'Клубника', emoji: '🍓' },
+  { title: 'Апельсин', emoji: '🍊' },
+  { title: 'Персик', emoji: '🍑' },
+];
+
+const VEGETABLES = [
+  { title: 'Огурец', emoji: '🥒' },
+  { title: 'Помидор', emoji: '🍅' },
+  { title: 'Капуста', emoji: '🥬' },
+  { title: 'Морковь', emoji: '🥕' },
+  { title: 'Картофель', emoji: '🥔' },
+  { title: 'Лук', emoji: '🧅' },
+  { title: 'Перец', emoji: '🫑' },
+  { title: 'Баклажан', emoji: '🍆' },
+  { title: 'Кукуруза', emoji: '🌽' },
+  { title: 'Брокколи', emoji: '🥦' },
+];
+
+const products = [
+  ...FRUITS.map((item, i) => ({
+    id: i + 1,
+    title: item.title,
+    thumbnail: svgDataUrl(item.emoji, COLORS[i % COLORS.length]),
+    category: 'fruits',
+  })),
+  ...VEGETABLES.map((item, i) => ({
+    id: FRUITS.length + i + 1,
+    title: item.title,
+    thumbnail: svgDataUrl(item.emoji, COLORS[(i + 3) % COLORS.length]),
+    category: 'vegetables',
+  })),
+];
+
+function shuffle(array) {
+  const result = [...array];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
 
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -88,6 +131,10 @@ const server = http.createServer(async (req, res) => {
   if (categoryMatch) {
     const category = decodeURIComponent(categoryMatch[1]);
     items = items.filter((item) => item.category === category);
+  }
+
+  if (!q && !categoryMatch) {
+    items = shuffle(items);
   }
 
   const limit = Number(url.searchParams.get('limit')) || 20;

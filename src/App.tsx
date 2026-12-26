@@ -4,6 +4,7 @@ import { Header } from './components/Header';
 import { Board } from './components/Board';
 import { Sidebar } from './components/Sidebar';
 import { Modal } from './components/Modal';
+import { Filters } from './components/Filters';
 import {
   MAX_MOVES,
   createDeckFromItems,
@@ -12,12 +13,15 @@ import {
   checkLose,
   validateSavedState,
 } from './logic';
-import { fetchItems } from './api/partnerApi';
+import { fetchCategories, fetchItems } from './api/partnerApi';
 import { ApiError } from './api/errors';
+import { categoryLabel } from './categories';
 import type { GameState, GameStatus } from './types';
+import type { FetchItemsParams } from './api/types';
 import './App.css';
 
 const STORAGE_KEY = 'memoryGameStateReact';
+const MIN_ITEMS = 8;
 
 type LoadStatus = 'loading' | 'success' | 'error' | 'empty';
 
@@ -64,6 +68,11 @@ function App() {
     state.cards.length === 16 ? 'success' : 'loading'
   );
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [foundCount, setFoundCount] = useState(0);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [appliedQuery, setAppliedQuery] = useState('');
 
   const stateRef = useRef(state);
   const elapsedRef = useRef(state.elapsedTime);
@@ -72,6 +81,7 @@ function App() {
   const flipTimeoutRef = useRef<number | null>(null);
   const prevStatusRef = useRef<GameStatus>(state.status);
   const abortRef = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef(0);
 
   useEffect(() => {
     stateRef.current = state;
@@ -82,24 +92,45 @@ function App() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }, [state]);
 
-  const loadDeck = useCallback(async () => {
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetchCategories(controller.signal)
+      .then((list) => {
+        if (!controller.signal.aborted) {
+          setCategories(list);
+        }
+      })
+      .catch(() => {});
+
+    return () => controller.abort();
+  }, []);
+
+  const loadDeck = useCallback(async (params: FetchItemsParams = {}) => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    const seq = ++requestSeqRef.current;
 
+    localStorage.removeItem(STORAGE_KEY);
     setLoadStatus('loading');
     setLoadError(null);
+    setFoundCount(0);
+    setState(createEmptyState());
 
     try {
-      const items = await fetchItems({ limit: 8 }, controller.signal);
+      const items = await fetchItems({ limit: MIN_ITEMS, ...params }, controller.signal);
+      if (seq !== requestSeqRef.current) return;
+
       const unique = Array.from(new Map(items.map((item) => [item.id, item])).values());
 
-      if (unique.length < 8) {
+      if (unique.length < MIN_ITEMS) {
+        setFoundCount(unique.length);
         setLoadStatus('empty');
         return;
       }
 
-      const deck = createDeckFromItems(unique.slice(0, 8));
+      const deck = createDeckFromItems(unique.slice(0, MIN_ITEMS));
       elapsedRef.current = 0;
       lastFrameTime.current = performance.now();
 
@@ -115,6 +146,7 @@ function App() {
       });
       setLoadStatus('success');
     } catch (error) {
+      if (seq !== requestSeqRef.current) return;
       if (error instanceof ApiError && error.code === 'aborted') return;
       setLoadStatus('error');
       setLoadError(getLoadErrorMessage(error));
@@ -122,17 +154,37 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (state.cards.length === 0) {
-      void loadDeck();
+    if (stateRef.current.cards.length === 0) {
+      void loadDeck({});
     }
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, [loadDeck, state.cards.length]);
-
-  const initGame = useCallback(() => {
-    void loadDeck();
+    return () => abortRef.current?.abort();
   }, [loadDeck]);
+
+  const retryLoad = useCallback(() => {
+    void loadDeck({
+      category: selectedCategory || undefined,
+      query: appliedQuery || undefined,
+    });
+  }, [loadDeck, selectedCategory, appliedQuery]);
+
+  const initGame = retryLoad;
+
+  const handleCategoryChange = useCallback(
+    (category: string) => {
+      setSelectedCategory(category);
+      setSearchQuery('');
+      setAppliedQuery('');
+      void loadDeck({ category: category || undefined });
+    },
+    [loadDeck]
+  );
+
+  const handleSearch = useCallback(() => {
+    const q = searchQuery.trim();
+    setSelectedCategory('');
+    setAppliedQuery(q);
+    void loadDeck({ query: q || undefined });
+  }, [loadDeck, searchQuery]);
 
   useEffect(() => {
     lastFrameTime.current = performance.now();
@@ -271,64 +323,88 @@ function App() {
     return pairs;
   }, [state.matched, state.cards]);
 
-  if (loadStatus === 'loading') {
-    return (
-      <div className="app-container">
-        <div id="info-panel">
-          <h1>Игра Мемори</h1>
-          <p>Загрузка карточек…</p>
-        </div>
-      </div>
-    );
+  const activeFilterParts: string[] = [];
+  if (selectedCategory) {
+    activeFilterParts.push(`категория «${categoryLabel(selectedCategory)}»`);
   }
-
-  if (loadStatus === 'error') {
-    return (
-      <div className="app-container">
-        <div id="info-panel">
-          <h1>Игра Мемори</h1>
-          <p>Не удалось загрузить карточки</p>
-          {loadError && <p>{loadError}</p>}
-          <button onClick={() => { void loadDeck(); }}>Повторить</button>
-        </div>
-      </div>
-    );
-  }
-
-  if (loadStatus === 'empty') {
-    return (
-      <div className="app-container">
-        <div id="info-panel">
-          <h1>Игра Мемори</h1>
-          <p>Недостаточно данных для партии</p>
-          <button onClick={() => { void loadDeck(); }}>Повторить</button>
-        </div>
-      </div>
-    );
+  if (appliedQuery) {
+    activeFilterParts.push(`поиск «${appliedQuery}»`);
   }
 
   return (
     <div className="app-container">
-      <Header moves={state.moves} maxMoves={MAX_MOVES} elapsedTime={state.elapsedTime} />
+      <Filters
+        categories={categories}
+        selectedCategory={selectedCategory}
+        query={searchQuery}
+        onCategoryChange={handleCategoryChange}
+        onQueryChange={setSearchQuery}
+        onSearch={handleSearch}
+      />
 
-      <div id="game-container">
-        <Board
-          cards={state.cards}
-          flipped={state.flipped}
-          matched={state.matched}
-          onCardClick={handleCardClick}
-        />
-        <Sidebar
-          chat={state.chat}
-          matchHistory={matchHistory}
-          onAddChat={handleAddChat}
-          onRemoveChat={handleRemoveChat}
-        />
-      </div>
+      {loadStatus === 'loading' && (
+        <div id="info-panel">
+          <h1>Игра Мемори</h1>
+          <p>Загрузка карточек…</p>
+        </div>
+      )}
 
-      <button id="restart-btn" onClick={initGame}>Начать заново</button>
+      {loadStatus === 'error' && (
+        <div id="info-panel">
+          <h1>Игра Мемори</h1>
+          <p>Не удалось загрузить карточки</p>
+          {loadError && <p>{loadError}</p>}
+          <button onClick={retryLoad}>Повторить</button>
+        </div>
+      )}
 
-      <Modal status={state.status} onRestart={initGame} />
+      {loadStatus === 'empty' && (
+        <div id="info-panel">
+          <h1>Игра Мемори</h1>
+          <p>
+            Найдено товаров: {foundCount}. Для партии нужно минимум {MIN_ITEMS}.
+          </p>
+          <p>Измените фильтр или нажмите «Повторить».</p>
+          <button onClick={retryLoad}>Повторить</button>
+        </div>
+      )}
+
+      {loadStatus === 'success' && (
+        <>
+          {activeFilterParts.length > 0 && (
+            <div id="active-filter">
+              Активный фильтр: {activeFilterParts.join(', ')}
+            </div>
+          )}
+
+          <Header
+            moves={state.moves}
+            maxMoves={MAX_MOVES}
+            elapsedTime={state.elapsedTime}
+          />
+
+          <div id="game-container">
+            <Board
+              cards={state.cards}
+              flipped={state.flipped}
+              matched={state.matched}
+              onCardClick={handleCardClick}
+            />
+            <Sidebar
+              chat={state.chat}
+              matchHistory={matchHistory}
+              onAddChat={handleAddChat}
+              onRemoveChat={handleRemoveChat}
+            />
+          </div>
+
+          <button id="restart-btn" onClick={initGame}>
+            Начать заново
+          </button>
+
+          <Modal status={state.status} onRestart={initGame} />
+        </>
+      )}
     </div>
   );
 }
