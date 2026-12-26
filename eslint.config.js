@@ -18,6 +18,14 @@ export default [
     },
   },
   {
+  files: ['e2e/**/*.ts', 'playwright.config.ts'],
+  languageOptions: {
+    ecmaVersion: 2020,
+    globals: globals.node,
+    sourceType: 'module',
+  },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     languageOptions: {
       ecmaVersion: 2020,

@@ -11,7 +11,10 @@
     "test": "vitest run",
     "format": "prettier --write .",
     "mock-server": "node server/index.js",
-    "dev:mock": "concurrently -k \"node server/index.js\" \"vite\""
+    "dev:mock": "concurrently -k \"node server/index.js\" \"vite\"",
+    "dev:web": "vite",
+    "test:e2e": "playwright test",
+    "pretest:e2e": "playwright install chromium"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",
@@ -20,6 +23,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",
+    "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
