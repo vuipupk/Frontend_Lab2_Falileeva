@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from './testUtils';
 import { createDeckFromItems } from './logic';
+import { useGameStore } from './store/gameStore';
 import type { DeckItem } from './types';
 
 const apiItems = Array.from({ length: 8 }, (_, i) => ({
@@ -45,6 +46,7 @@ function baseFetch(url: string): Promise<Response> | null {
 
 beforeEach(() => {
   localStorage.clear();
+  useGameStore.getState().reset();
   vi.restoreAllMocks();
 });
 
@@ -121,6 +123,7 @@ describe('Восстановление прогресса', () => {
     });
 
     vi.stubGlobal('fetch', fetchMock);
+    useGameStore.getState().hydrateFromStorage();
     renderApp();
 
     expect(await screen.findAllByRole('img')).toHaveLength(16);
